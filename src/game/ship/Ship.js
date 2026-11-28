@@ -146,7 +146,9 @@ export class Ship {
     this.hull = Math.min(this.hull, this.maxHull);
 
     // weapons
-    if (this.weaponGroup) this.body.remove(this.weaponGroup);
+    // the old mounts go for good: let go of what was drawn for them (shared gun materials would keep every gun
+    // model a refit ever replaced: refits come with every fitting, rank and crew change)
+    if (this.weaponGroup) { this.body.remove(this.weaponGroup); const E = this.world && this.world.engine; if (E && E.release) E.release(this.weaponGroup); }
     this.weaponGroup = new THREE.Group();
     this.body.add(this.weaponGroup);
     const prev = this.weapons || [];

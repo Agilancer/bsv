@@ -58,4 +58,5 @@ test('the scenes that go away are disposed by their owners', () => {
   assert.match(src('../src/engine/Engine.js'), /this\.trackRenderObjects\(r\)/, 'every renderer notes its render objects');
   assert.match(src('../src/game/ship/Ship.js'), /dispose\(\) \{[\s\S]*?engine\.release\(this\.root\)/, 'a sunk ship lets go of what was drawn for it');
   assert.match(src('../src/game/World.js'), /engine\.release\(this\.bodies\)/);
+  assert.match(src('../src/game/ship/Ship.js'), /body\.remove\(this\.weaponGroup\);[^\n]*release\(this\.weaponGroup\)/, 'a refit lets go of the guns it replaced');
 });

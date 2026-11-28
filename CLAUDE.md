@@ -18,7 +18,8 @@ import map in `index.html`, three vendored in `vendor/three/` (with the addons w
     `Ship.dispose` frees the ship's own shield, `Engine.buildPost` frees the previous post chain (each `setView`).
     A mesh in a shared material (every hull) is pinned by its render objects even after it leaves the scene:
     `engine.release(root)` lets them go (Engine notes them per object as three makes them; the last user of each
-    compiled pipeline is kept so shaders stay warm). Ships, stations and system bodies call it on the way out.
+    compiled pipeline is kept so shaders stay warm). Ships, stations, system bodies and the guns a refit replaces
+    call it on the way out.
     Shared caches (hull sets, gun parts) are only spared by `keepScene`; disposing one is safe, it re-uploads.
     `tests/dispose.test.mjs`. (These leaked on every planet visit and jump until long sessions ran out of memory.)
   - Sound (`engine/Audio.js`): guns, hits, explosions, the drive and the music are synthesised (`audio.play(kind)`);
