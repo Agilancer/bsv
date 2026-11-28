@@ -113,8 +113,13 @@ export class Engine {
       // (three's loss handler calls preventDefault, which asks for that)
       if (webgl && !(await glRestored(old.backend.gl, canvas, 10000))) { err = new Error('WebGL context was not restored'); break; }
       let r = null;
+      // a GPU that never answers (the adapter or device request left pending after a crash) would hold the sim
+      // and the frozen picture for good: give up instead, and main.js saves and reloads into the game
+      const made = this.createRenderer(canvas, webgl);
+      const timedOut = await Promise.race([made.then(() => false, () => false), new Promise((res) => setTimeout(() => res(true), REBUILD_WAIT))]);
+      if (timedOut) { err = new Error(`graphics device did not come back in ${REBUILD_WAIT / 1000} s`); break; }
       try {
-        r = await this.createRenderer(canvas, webgl);
+        r = await made;
         if (r._isDeviceLost) throw new Error('lost again while rebuilding');
         r.toneMappingExposure = old.toneMappingExposure;
         r.shadowMap.enabled = old.shadowMap.enabled; r.shadowMap.type = old.shadowMap.type;
@@ -144,6 +149,7 @@ export class Engine {
   rebuildPost() {
     const bt = this.bloomNode.threshold;
     const keep = { bloom: this.bloomStrength.value, thr: bt ? bt.value : null, vig: this.uVignette.value, flash: this.uFlash.value, col: this.uFlashColor.value.clone() };
+    this.post = this.scenePass = null;   // the old chain's GPU objects went with the lost device: nothing to free
     this.buildPost();
     this.bloomStrength.value = keep.bloom;
     if (keep.thr !== null && this.bloomNode.threshold) this.bloomNode.threshold.value = keep.thr;
@@ -151,7 +157,11 @@ export class Engine {
   }
 
   // Bloom drives the whole look: anything with HDR emissive (> 1) blooms.
+  // Every view change (a planet surface, the bridge, back to space) builds a new chain: the old one's
+  // full-screen targets (scene colour + depth, the bloom mips) and materials go first, or each planet visit
+  // keeps two more chains of GPU memory for the rest of the session.
   buildPost() {
+    this.disposePost();
     const post = new THREE.PostProcessing(this.renderer);
     const scenePass = pass(this.scene, this.camera);
     const color = scenePass.getTextureNode('output');
@@ -179,7 +189,17 @@ export class Engine {
     out = out.add(vec3(0.004, 0.006, 0.016));
     out = mix(out, this.uFlashColor, this.uFlash.mul(smoothstep(0.2, 0.9, d)));
     post.outputNode = vec4(out, 1);
-    this.post = post;
+    this.post = post; this.scenePass = scenePass;
+  }
+  disposePost() {
+    const post = this.post, sp = this.scenePass, b = this.bloomNode;
+    this.post = this.scenePass = null;
+    if (!post) return;
+    // after a device loss these belong to the dead renderer: freeing them there may complain, never matters
+    try {
+      post.dispose(); sp.dispose(); b.dispose();
+      for (const m of [b._highPassFilterMaterial, b._compositeMaterial, ...(b._separableBlurMaterials || [])]) if (m) m.dispose();
+    } catch (e) { /* the device is gone */ }
   }
 
   // Swap what is drawn (planet surface, bridge interior...). Rebuilds the post chain.
@@ -274,6 +294,8 @@ export class Engine {
     this.uFlashColor.value.set(color);
   }
 }
+
+const REBUILD_WAIT = 20000;   // ms one renderer rebuild may take before recovery gives up (to a reload)
 
 function whenVisible() {
   if (!document.hidden) return Promise.resolve();

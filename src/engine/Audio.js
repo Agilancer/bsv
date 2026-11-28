@@ -31,7 +31,7 @@ export class Audio {
     const unlock = () => {
       this.init();
       const c = this.ctx;
-      if (c && c.state === 'suspended' && !document.hidden && !this.paused) c.resume().catch(() => {});
+      if (c && (c.state === 'suspended' || c.state === 'interrupted') && !document.hidden && !this.paused) c.resume().catch(() => {});
       if (!c || c.state === 'running') for (const e of EV) removeEventListener(e, unlock, true);
     };
     for (const e of EV) addEventListener(e, unlock, true);
@@ -107,7 +107,7 @@ export class Audio {
     this.paused = !!on;
     const c = this.ctx; if (!c) return;
     if (on && c.state === 'running') c.suspend().catch(() => {});
-    else if (!on && c.state === 'suspended') c.resume().catch(() => {});
+    else if (!on && (c.state === 'suspended' || c.state === 'interrupted')) c.resume().catch(() => {});   // interrupted: Safari after the background
   }
 
   makeNoise() {
@@ -502,6 +502,11 @@ export class Audio {
   schedule() {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     const now = c.currentTime;
+    // the timer can fall far behind the sound card (a throttled background tab, a sleeping machine, an iOS
+    // interruption): pick the music up from now, never replay the backlog, which would start every missed
+    // chord and drum hit at once (thousands of voices) and stall the page
+    if (this.nextChord < now - 1) this.nextChord = now + 0.1;
+    if (this.nextBeat < now - 1) { this.nextBeat = now + 0.1; this.beat = 0; }
     // fade the combat layer with intensity
     this.drumBus.gain.setTargetAtTime(this.intensity * 0.55, now, 1.2);
     this.padFilter.frequency.setTargetAtTime(700 + this.intensity * 1400, now, 2);

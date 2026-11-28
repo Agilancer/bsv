@@ -20,6 +20,7 @@ import { Dungeon, portalMaterial } from './Dungeon.js';
 import { DUNGEON_THEMES } from './dungeonGen.js';
 import { beaconMaterial, texturedMat } from './siteModels.js';
 import { Lander } from './Lander.js';
+import { disposeTree } from '../../engine/dispose.js';
 import { Landing } from './Landing.js';
 import { GeoBuilder, rockGeometry } from './geo.js';
 import { RESOURCES, bankCargo, loseCargo, cargoTotal, addResources, planetKey, groundKillReward, learnBlueprint } from './economy.js';
@@ -596,9 +597,12 @@ export class PlanetMode {
     this.hud.destroy();
     document.body.classList.remove('planet-mode', 'planet-touch', 'planet-cine');
     uRoverRim.value = 0.5; uCreatureRim.value = 0.35;
-    for (const l of [this.pfx.G, this.pfx.S, this.pfx.K]) E.remove(l);
+    this.pfx.dispose();
     E.renderer.toneMappingExposure = this.savedExposure || 1.05;
     E.renderer.shadowMap.enabled = !!this.savedShadows;
+    // everything the surface built (terrain, explorer, lander, creatures, props, sky): three would keep it all
+    // alive (first, while the parts below are still in the scene to be found)
+    disposeTree(this.scene, this.game.spaceScene);
     this.terrain.dispose();
     this.drones.dispose();
     this.weather.dispose(); this.wildlife.dispose(); if (this.flyers) this.flyers.dispose(); this.curios.dispose();

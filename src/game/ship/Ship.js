@@ -614,9 +614,12 @@ export class Ship {
     });
   }
 
+  // The hull and guns share cached geometry and materials; the shield bubble is this ship's own. Until its material
+  // is disposed three keeps what it compiled for it (and through that the ship), so every hull ever sunk would stay.
   dispose() {
     this.alive = false;
     this.world.engine.scene.remove(this.root);
+    if (this.shieldMesh) { this.shieldMat.dispose(); this.shieldMesh.geometry.dispose(); }
   }
 }
 

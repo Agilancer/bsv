@@ -10,6 +10,7 @@ import { hullFor } from '../game/ship/HullBuilder.js';
 import { gunMaterials, hotMaterial } from './materials.js';
 import { CHASSIS_BY_ID, YARDS } from '../game/data/chassis.js';
 import { makePlanet } from './Celestial.js';
+import { disposeTree } from '../engine/dispose.js';
 
 // The battle line, lead first. The lead fills the screen: the Velscour Dominion battleship, a cathedral hull with a
 // stepped command spire, its flanks lit by rows of windows and its drives burning orange. It took the lead from the
@@ -251,7 +252,6 @@ export class TitleScene {
     this.backdrop.setPalette(0x1a0f3a, 0x0a3a5c, 0x5a1850, 13, 1.1);
     this.lights = new SpaceLights(this.scene);
     this.fx = new FX(engine);
-    this.layers = [this.fx.glow, this.fx.spark, this.fx.smoke];
     const planet = makePlanet('gasblue', 2600, 77, { rings: true });
     planet.position.set(-5600, -3900, -8200);
     this.scene.add(planet);
@@ -308,8 +308,9 @@ export class TitleScene {
   dispose() {
     const e = this.engine;
     e.remove(this); e.remove(this.backdrop);
-    for (const l of this.layers) e.remove(l);
+    this.fx.dispose();
     for (const g of this.baked) g.dispose();
+    disposeTree(this.scene, this.prev.scene);
     e.setView(this.prev.scene, this.prev.camera);
   }
 }

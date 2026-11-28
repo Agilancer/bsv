@@ -113,6 +113,16 @@ export class FX {
   }
   n(c) { return Math.max(1, Math.round(c * this.q)); }
 
+  // a set made for a scene that goes away (a planet surface, the title): every layer leaves the engine
+  // and its scene, or it keeps running each frame and holds that whole scene for the rest of the session.
+  // (Sprites share one geometry: only the materials are freed.)
+  dispose() {
+    const e = this.engine, layers = [this.glow, this.spark, this.smoke, this.flares];
+    e.remove(this);
+    for (const l of layers) { e.remove(l); l.mesh.removeFromParent(); l.mesh.material.dispose(); }
+    this._later.length = 0;
+  }
+
   col(hex, mul = 1) { _c.set(hex); return [_c.r * mul, _c.g * mul, _c.b * mul]; }
 
   // Ship-killing fireball: flash, shockwave ring, debris sparks, lingering smoke.

@@ -11,6 +11,13 @@ import map in `index.html`, three vendored in `vendor/three/` (with the addons w
     (`engine.onGpu` hooks: lost / restored / failed). Read `engine.renderer` fresh each time; never keep it. If it cannot
     be rebuilt (5 losses a minute, or a WebGL context that is not restored in 10 s), main.js saves and reloads straight
     back into the game (sessionStorage `velscour.gpuResume`), on WebGL2 for the rest of the session after WebGPU fails.
+  - Long sessions: three keeps compiled state for every material it has drawn, and that state holds the scene's lights,
+    so a scene that goes away is never garbage-collected unless its materials are disposed. Whatever leaves for good is
+    freed: `engine/dispose.js` `disposeTree(roots, keepScene)` (planet surface on exit, a system's bodies and stations
+    on a jump, the title), `FX.dispose()` for a particle set made for such a scene (unregisters all five systems),
+    `Ship.dispose` frees the ship's own shield, `Engine.buildPost` frees the previous post chain (each `setView`).
+    Shared caches (hull sets, gun parts) are only spared by `keepScene`; disposing one is safe, it re-uploads.
+    `tests/dispose.test.mjs`. (These leaked on every planet visit and jump until long sessions ran out of memory.)
   - Sound (`engine/Audio.js`): guns, hits, explosions, the drive and the music are synthesised (`audio.play(kind)`);
     the interface and the game's notices are recorded cues, `game.cue(name, {tier, key, vol, pos})` (installed by
     `game/sfx.js`, which also hooks buttons / tabs / sliders / toggles by delegation, windows, toasts by kind, chat,
