@@ -201,4 +201,10 @@ export class PlanetFX {
     if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
   }
   beginFrame() { this.beams.count = 0; }
+  // leaving the surface: the particle layers come off the engine, the beam batch is freed
+  dispose() {
+    this.fx.dispose();
+    this.beams.removeFromParent(); this.beams.geometry.dispose(); this.beams.material.dispose(); this.beams.dispose();
+    this.timed.length = 0;
+  }
 }

@@ -33,5 +33,9 @@ export const rng = new RNG((Date.now() ^ 0x5eed) >>> 0);
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
-export const wrapAngle = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+// (an infinite or huge angle would spin the loops for good and hang the page: fold it first)
+export const wrapAngle = (a) => {
+  if (!(a < 1e3 && a > -1e3)) { if (a !== a) return a; if (!Number.isFinite(a)) return 0; a %= Math.PI * 2; }
+  while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a;
+};
 export const angleTo = (fromX, fromZ, toX, toZ) => Math.atan2(toX - fromX, toZ - fromZ);
