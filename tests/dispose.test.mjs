@@ -54,4 +54,8 @@ test('the scenes that go away are disposed by their owners', () => {
   assert.match(src('../src/game/station/Station.js'), /dispose\(\) \{[^}]*disposeTree\(this\.root/);
   assert.match(src('../src/game/ship/Ship.js'), /dispose\(\) \{[\s\S]*?this\.shieldMat\.dispose\(\)/, 'a ship frees its own shield');
   assert.match(src('../src/engine/Engine.js'), /buildPost\(\) \{\s*this\.disposePost\(\)/, 'a view change frees the old post chain');
+  // a hull wears its yard's shared materials: its render objects are released with it, or the sunk ship stays
+  assert.match(src('../src/engine/Engine.js'), /this\.trackRenderObjects\(r\)/, 'every renderer notes its render objects');
+  assert.match(src('../src/game/ship/Ship.js'), /dispose\(\) \{[\s\S]*?engine\.release\(this\.root\)/, 'a sunk ship lets go of what was drawn for it');
+  assert.match(src('../src/game/World.js'), /engine\.release\(this\.bodies\)/);
 });

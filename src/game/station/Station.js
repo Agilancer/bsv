@@ -233,5 +233,5 @@ export class Station {
     }
   }
 
-  dispose() { this.world.engine.scene.remove(this.root); disposeTree(this.root, this.world.engine.scene); }
+  dispose() { this.world.engine.scene.remove(this.root); if (this.world.engine.release) this.world.engine.release(this.root); disposeTree(this.root, this.world.engine.scene); }
 }

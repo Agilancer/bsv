@@ -83,7 +83,41 @@ export class Engine {
     r.toneMappingExposure = 1.05;
     r.outputColorSpace = THREE.SRGBColorSpace;
     await r.init();
+    this.trackRenderObjects(r);
     return r;
+  }
+
+  // three makes a render object for every (mesh, material, pass) it draws and hangs it on the material: a mesh
+  // that wears a shared material (every hull wears its yard's cached set) is never collected after it is removed,
+  // so every ship ever sunk stayed in memory. Note which render objects each object has (they are made rarely,
+  // never per frame) so release() can let them go with it.
+  trackRenderObjects(r) {
+    const RO = r._objects; if (!RO || !RO.createRenderObject) return;
+    const make = RO.createRenderObject.bind(RO), map = this._roByObject = new WeakMap();
+    RO.createRenderObject = (...a) => {
+      const ro = make(...a), o = ro.object;
+      let set = map.get(o); if (!set) map.set(o, (set = new Set()));
+      set.add(ro);
+      const done = ro.onDispose;
+      ro.onDispose = () => { set.delete(ro); done(); };
+      return ro;
+    };
+  }
+  // an object leaving the scene for good (a sunk ship, an old system's bodies): free what was drawn for it. The last
+  // user of a compiled pipeline is kept (one per pipeline, so it stays bounded), or the next ship of that yard
+  // would wait on its shaders compiling again.
+  release(root) {
+    const map = this._roByObject, P = this.renderer._objects && this.renderer._objects.pipelines;
+    if (!map || !root) return;
+    for (const r of [].concat(root)) r.traverse((o) => {
+      const set = map.get(o); if (!set) return;
+      map.delete(o);
+      for (const ro of [...set]) {
+        const d = P && P.data && P.data.get(ro), pl = d && d.pipeline;
+        if (pl && pl.usedTimes <= 1) continue;
+        ro.dispose();
+      }
+    });
   }
 
   // three's own handler only logs and stops drawing for good: hold the sim and rebuild instead
