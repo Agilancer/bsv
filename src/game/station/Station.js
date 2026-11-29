@@ -5,7 +5,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { texture, triplanarTexture, positionLocal, normalLocal, float, vec3, fract, step, floor, hash, sin, abs, smoothstep, atan, length } from 'three/tsl';
 import { tex } from '../../engine/Assets.js';
 import { RNG } from '../../engine/rng.js';
-import { disposeTree } from '../../engine/dispose.js';
 
 let mats = null;
 function materials(engine) {
@@ -233,5 +232,5 @@ export class Station {
     }
   }
 
-  dispose() { this.world.engine.scene.remove(this.root); if (this.world.engine.release) this.world.engine.release(this.root); disposeTree(this.root, this.world.engine.scene); }
+  dispose() { this.world.engine.scene.remove(this.root); if (this.world.engine.release) this.world.engine.release(this.root); }
 }

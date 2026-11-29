@@ -87,25 +87,27 @@ export class Engine {
     return r;
   }
 
-  // three makes a render object for every (mesh, material, pass) it draws and hangs it on the material: a mesh
-  // that wears a shared material (every hull wears its yard's cached set) is never collected after it is removed,
-  // so every ship ever sunk stayed in memory. Note which render objects each object has (they are made rarely,
-  // never per frame) so release() can let them go with it.
+  // three makes a render object for every (mesh, material, pass) it draws and hangs it on the material and in its
+  // caches: a removed mesh in a shared material (every hull wears its yard's cached set) is never collected, and the
+  // compiled state of anything drawn in a scene holds that scene's lights, so a scene that went away (a planet
+  // surface) stayed whole. Note the render objects per object and per scene as three makes them (rarely, never per
+  // frame) so release() / releaseScene() can let them go. Only render objects are freed: shared geometry, materials
+  // and textures are never disposed (a disposed shared geometry leaves three's cached vertex state pointing at
+  // deleted buffers, and every ship that wears it stops drawing).
   trackRenderObjects(r) {
     const RO = r._objects; if (!RO || !RO.createRenderObject) return;
-    const make = RO.createRenderObject.bind(RO), map = this._roByObject = new WeakMap();
+    const make = RO.createRenderObject.bind(RO), byObj = this._roByObject = new WeakMap(), byScene = this._roByScene = new WeakMap();
+    const note = (map, k, ro) => { let set = map.get(k); if (!set) map.set(k, (set = new Set())); set.add(ro); return set; };
     RO.createRenderObject = (...a) => {
-      const ro = make(...a), o = ro.object;
-      let set = map.get(o); if (!set) map.set(o, (set = new Set()));
-      set.add(ro);
+      const ro = make(...a), so = note(byObj, ro.object, ro), ss = ro.scene ? note(byScene, ro.scene, ro) : null;
       const done = ro.onDispose;
-      ro.onDispose = () => { set.delete(ro); done(); };
+      ro.onDispose = () => { so.delete(ro); if (ss) ss.delete(ro); done(); };
       return ro;
     };
   }
-  // an object leaving the scene for good (a sunk ship, an old system's bodies): free what was drawn for it. The last
-  // user of a compiled pipeline is kept (one per pipeline, so it stays bounded), or the next ship of that yard
-  // would wait on its shaders compiling again.
+  // objects leaving a scene that stays (a sunk ship, the guns a refit replaced, an old system's bodies): free what was
+  // drawn for them. The last user of a compiled pipeline is kept (one per pipeline, so it stays bounded), or the
+  // next ship of that yard would wait on its shaders compiling again.
   release(root) {
     const map = this._roByObject, P = this.renderer._objects && this.renderer._objects.pipelines;
     if (!map || !root) return;
@@ -115,9 +117,16 @@ export class Engine {
       for (const ro of [...set]) {
         const d = P && P.data && P.data.get(ro), pl = d && d.pipeline;
         if (pl && pl.usedTimes <= 1) continue;
-        ro.dispose();
+        freeRO(ro);
       }
     });
+  }
+  // a whole scene going away (a planet surface on lift-off, the title): everything ever drawn in it, removed parts too
+  releaseScene(scene) {
+    const map = this._roByScene, set = map && map.get(scene);
+    if (!set) return;
+    map.delete(scene);
+    for (const ro of [...set]) freeRO(ro);
   }
 
   // three's own handler only logs and stops drawing for good: hold the sim and rebuild instead
@@ -327,6 +336,15 @@ export class Engine {
     this.uFlash.value = Math.max(this.uFlash.value, strength);
     this.uFlashColor.value.set(color);
   }
+}
+
+// one render object let go; one that never finished building (no compiled state yet) is only forgotten.
+// A shared geometry keeps the first render object that drew it (three's dispose hook only needs its attribute
+// list): strip the husk of the scene, lights, camera and compiled state, or it holds that whole scene.
+const HUSK = ['object', 'scene', 'camera', 'lightsNode', 'context', 'clippingContext', '_nodeBuilderState', '_bindings', '_monitor', 'pipeline', 'group', 'bundle', 'drawParams', 'vertexBuffers'];
+function freeRO(ro) {
+  try { ro.dispose(); } catch (e) { return; /* nothing compiled to free */ }
+  if (ro.attributes !== null) for (const k of HUSK) ro[k] = null;
 }
 
 const REBUILD_WAIT = 20000;   // ms one renderer rebuild may take before recovery gives up (to a reload)
