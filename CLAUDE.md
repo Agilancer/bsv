@@ -11,17 +11,16 @@ import map in `index.html`, three vendored in `vendor/three/` (with the addons w
     (`engine.onGpu` hooks: lost / restored / failed). Read `engine.renderer` fresh each time; never keep it. If it cannot
     be rebuilt (5 losses a minute, or a WebGL context that is not restored in 10 s), main.js saves and reloads straight
     back into the game (sessionStorage `velscour.gpuResume`), on WebGL2 for the rest of the session after WebGPU fails.
-  - Long sessions: three keeps compiled state for every material it has drawn, and that state holds the scene's lights,
-    so a scene that goes away is never garbage-collected unless its materials are disposed. Whatever leaves for good is
-    freed: `engine/dispose.js` `disposeTree(roots, keepScene)` (planet surface on exit, a system's bodies and stations
-    on a jump, the title), `FX.dispose()` for a particle set made for such a scene (unregisters all five systems),
-    `Ship.dispose` frees the ship's own shield, `Engine.buildPost` frees the previous post chain (each `setView`).
-    A mesh in a shared material (every hull) is pinned by its render objects even after it leaves the scene:
-    `engine.release(root)` lets them go (Engine notes them per object as three makes them; the last user of each
-    compiled pipeline is kept so shaders stay warm). Ships, stations, system bodies and the guns a refit replaces
-    call it on the way out.
-    Shared caches (hull sets, gun parts) are only spared by `keepScene`; disposing one is safe, it re-uploads.
-    `tests/dispose.test.mjs`. (These leaked on every planet visit and jump until long sessions ran out of memory.)
+  - Long sessions: three keeps a render object for everything it has drawn, hung on the (often shared) material and
+    holding the scene's lights, so a removed mesh or a scene that went away is never collected. `Engine` notes the
+    render objects per object and per scene as three makes them; `engine.release(root)` lets go of a subtree leaving a
+    scene that stays (sunk ships, the guns a refit replaces, a jump's bodies and stations; the last user of each
+    compiled pipeline is kept so shaders stay warm), `engine.releaseScene(scene)` of a whole scene (planet surface on
+    exit, the title). NEVER dispose shared geometry or materials (hull / gun / explorer / lander / prop caches): a
+    disposed cached geometry leaves three's vertex state pointing at deleted buffers and every ship wearing it stops
+    drawing (it broke the game once). Dispose only what one owner made: `Ship.dispose` the ship's own shield,
+    `FX.dispose()` a particle set made for a scene that goes away (unregisters all five systems), `Engine.buildPost` the
+    previous post chain (each `setView`). `tests/dispose.test.mjs`.
   - Sound (`engine/Audio.js`): guns, hits, explosions, the drive and the music are synthesised (`audio.play(kind)`);
     the interface and the game's notices are recorded cues, `game.cue(name, {tier, key, vol, pos})` (installed by
     `game/sfx.js`, which also hooks buttons / tabs / sliders / toggles by delegation, windows, toasts by kind, chat,

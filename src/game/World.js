@@ -15,7 +15,6 @@ import { Ship } from './ship/Ship.js';
 import { ShipAI } from './ai/ShipAI.js';
 import { ABILITY_BY_KEY } from './data/abilities.js';
 import { LAY, minesUnlocked } from './data/mines.js';
-import { disposeTree } from '../engine/dispose.js';
 
 export class Events {
   constructor() { this.h = {}; }
@@ -214,8 +213,7 @@ export class World {
     this.projectiles.clear(); this.beams.clear(); this.hangars.clear(); this.mines.clear(); this.loot.clear(); this.debris.clear();
     this.timers.length = 0; this.fields.length = 0; this.warnings.length = 0;
     for (const b of this.bodies) this.engine.scene.remove(b);
-    if (this.engine.release) this.engine.release(this.bodies);
-    disposeTree(this.bodies, this.engine.scene);   // the old system's sun, planets, fields: or they stay for the session
+    if (this.engine.release) this.engine.release(this.bodies);   // the old system's sun, planets, fields: or they stay for the session
     this.bodies.length = 0;
   }
 }
